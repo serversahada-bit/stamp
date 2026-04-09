@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{{ title if title else "A6 Generator" }}</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { boxShadow: { soft: "0 10px 30px rgba(2,6,23,.08)" } } } }
+  </script>
+
+  <style>
+    .bg-grid {
+      background-image: radial-gradient(circle at 1px 1px, rgba(2,6,23,.06) 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <div class="fixed inset-0 -z-10 bg-grid"></div>
+
+  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-slate-900 text-white grid place-items-center font-black">A6</div>
+        <div>
+          <div class="font-black leading-tight tracking-tight">A6 Resi Generator</div>
+          <div class="text-xs text-slate-500">Klik Generate Output → preview hasil stamp muncul.</div>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-2">
+        <a href="#generate" class="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-sm font-extrabold">Generate</a>
+        <a href="#preview" class="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-sm font-extrabold">Preview</a>
+        <a href="#report" class="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-sm font-extrabold">Report</a>
+        <a href="{{ url_for('reset') }}" class="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-sm font-extrabold">Reset</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6 space-y-6">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, msg in messages %}
+            {% set cls = "bg-white border-slate-200" %}
+            {% if category in ["success","ok"] %}{% set cls = "bg-emerald-50 border-emerald-200" %}{% endif %}
+            {% if category in ["warning"] %}{% set cls = "bg-amber-50 border-amber-200" %}{% endif %}
+            {% if category in ["danger","error"] %}{% set cls = "bg-rose-50 border-rose-200" %}{% endif %}
+            <div class="rounded-2xl border {{ cls }} px-4 py-3 shadow-sm">
+              <div class="text-sm font-bold">{{ msg }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div id="generate" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- LEFT -->
+      <section class="rounded-[22px] border border-slate-200 bg-white shadow-soft overflow-hidden">
+        <div class="p-6 space-y-6">
+
+          <!-- LOAD ORDER -->
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-lg font-black">1) Load Data Order</div>
+                <div class="text-xs text-slate-500 mt-1">Google Sheet atau upload Excel</div>
+              </div>
+              <div class="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                Loaded: <b>{{ total_orders }}</b>
+              </div>
+            </div>
+
+            <form action="{{ url_for('load_order') }}" method="post" enctype="multipart/form-data" class="mt-4 space-y-3">
+              <div>
+                <div class="text-xs font-extrabold text-slate-700 mb-1">Google Sheets URL</div>
+                <input type="hidden" name="order_source" value="gsheet">
+                <input type="text" name="order_gsheet_url"
+                  placeholder="https://docs.google.com/spreadsheets/d/.../edit?gid=123"
+                  class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm focus:outline-none focus:ring-4 focus:ring-slate-100">
+              </div>
+
+              <div class="flex items-center gap-3">
+                <div class="h-px flex-1 bg-slate-200"></div>
+                <div class="text-xs font-black tracking-widest text-slate-400">ATAU</div>
+                <div class="h-px flex-1 bg-slate-200"></div>
+              </div>
+
+              <div>
+                <div class="text-xs font-extrabold text-slate-700 mb-1">Upload Excel</div>
+                <input type="hidden" name="order_source" value="upload">
+                <input type="file" name="order_file" accept=".xlsx,.xls,.csv,.tsv"
+                  class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3">
+              </div>
+
+              <button class="w-full rounded-2xl bg-slate-900 text-white font-black py-3 hover:opacity-95 transition">
+                Load Order
+              </button>
+            </form>
+          </div>
+
+          <div class="h-px bg-slate-200"></div>
+
+          <!-- GENERATE OUTPUT -->
+          <div>
+            <div class="text-lg font-black">2) Generate Output</div>
+            <div class="text-xs text-slate-500 mt-1">Setelah generate, preview stamp muncul otomatis</div>
+
+            {% if cols|length == 0 %}
+              <div class="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3">
+                <div class="text-sm font-black text-rose-900">Order belum di-load.</div>
+                <div class="text-xs text-rose-900/80 mt-1">Load order dulu supaya dropdown kolom muncul.</div>
+              </div>
+            {% endif %}
+
+            <form action="{{ url_for('process') }}" method="post" enctype="multipart/form-data" class="mt-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-700 mb-1">NO RESI</div>
+                  <select name="col_resi" {% if cols|length == 0 %}disabled{% endif %}
+                    class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm disabled:opacity-60">
+                    {% for c in cols %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-700 mb-1">NAMA</div>
+                  <select name="col_nama" {% if cols|length == 0 %}disabled{% endif %}
+                    class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm disabled:opacity-60">
+                    {% for c in cols %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-700 mb-1">TELP</div>
+                  <select name="col_telp" {% if cols|length == 0 %}disabled{% endif %}
+                    class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm disabled:opacity-60">
+                    {% for c in cols %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="text-xs font-extrabold text-slate-700 mb-1">Prioritas matching</div>
+                <select name="match_mode" class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                  <option>Auto (Resi → Telp → Nama)</option>
+                  <option>Resi saja</option>
+                  <option>Telp saja</option>
+                  <option>Nama saja</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-700 mb-1">Max halaman</div>
+                  <input type="number" name="max_pages" value="200" min="1" max="2000"
+                    class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-700 mb-1">Maks produk</div>
+                  <input type="number" name="max_produk" value="6" min="1" max="20"
+                    class="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                </div>
+              </div>
+
+              <div>
+                <div class="text-xs font-extrabold text-slate-700 mb-1">Upload PDF resi (bisa banyak)</div>
+                <input type="file" name="pdf_files" accept=".pdf" multiple
+                  class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3">
+              </div>
+
+              <button type="submit" {% if cols|length == 0 %}disabled{% endif %}
+                class="w-full rounded-2xl bg-slate-900 text-white font-black py-3 hover:opacity-95 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                ✨ Generate Output (Lalu Preview)
+              </button>
+            </form>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- RIGHT (PREVIEW) -->
+      <section class="rounded-[22px] border border-slate-200 bg-white shadow-soft overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+          <div class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-black tracking-widest text-slate-700">
+            PREVIEW HASIL STAMP
+          </div>
+          <div class="text-sm text-slate-400">
+            {% if preview_ready %}Preview siap{% else %}Menunggu generate...{% endif %}
+          </div>
+        </div>
+
+        <div class="p-6" id="preview">
+          {% if preview_ready %}
+            <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+              <iframe src="{{ url_for('preview_pdf') }}" class="w-full" style="height: 820px;"></iframe>
+            </div>
+          {% else %}
+            <div class="min-h-[820px] flex items-center justify-center text-center">
+              <div class="max-w-md">
+                <div class="mx-auto h-16 w-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl">🧾</div>
+                <div class="mt-4 text-slate-500">
+                  Klik <b>Generate Output</b>, lalu preview stamp akan muncul di sini.
+                </div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="px-6 pb-6 flex flex-wrap gap-2">
+          {% if out_ready %}
+            <a href="{{ url_for('download') }}"
+               class="px-4 py-2 rounded-2xl bg-slate-900 text-white font-extrabold hover:opacity-95 transition">
+              ⬇️ Download Output PDF
+            </a>
+          {% endif %}
+          <a href="#report"
+             class="px-4 py-2 rounded-2xl border border-slate-200 bg-white font-extrabold hover:bg-slate-50 transition">
+            📊 Lihat Report
+          </a>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- REPORT -->
+    <section id="report" class="rounded-[22px] border border-slate-200 bg-white shadow-soft overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div>
+          <div class="font-black text-lg">Report Matching</div>
+          <div class="text-xs text-slate-500 mt-1">Ringkasan hasil proses terakhir</div>
+        </div>
+        {% if out_ready %}
+          <a href="{{ url_for('download') }}" class="px-3 py-2 rounded-2xl bg-slate-900 text-white font-extrabold">Download</a>
+        {% endif %}
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs text-slate-500 font-bold">TOTAL</div>
+            <div class="text-2xl font-black">{{ total }}</div>
+          </div>
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <div class="text-xs text-emerald-800 font-bold">MATCHED</div>
+            <div class="text-2xl font-black text-emerald-900">{{ matched }}</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs text-slate-500 font-bold">NOT MATCHED</div>
+            <div class="text-2xl font-black">{{ not_matched }}</div>
+          </div>
+        </div>
+
+        {% if rows and rows|length > 0 %}
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="text-left text-slate-500">
+                <tr>
+                  <th class="py-2 pr-3">PDF</th>
+                  <th class="py-2 pr-3">Page</th>
+                  <th class="py-2 pr-3">Status</th>
+                  <th class="py-2 pr-3">Resi</th>
+                  <th class="py-2">Note</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                {% for r in rows[:200] %}
+                  <tr class="align-top">
+                    <td class="py-2 pr-3 text-slate-700">{{ r.pdf_file }}</td>
+                    <td class="py-2 pr-3 text-slate-700">{{ r.page }}</td>
+                    <td class="py-2 pr-3">
+                      {% if r.status == "MATCHED" %}
+                        <span class="px-2 py-1 rounded-full text-xs font-black bg-emerald-50 border border-emerald-200 text-emerald-800">MATCHED</span>
+                      {% elif r.status == "NOT_MATCHED" %}
+                        <span class="px-2 py-1 rounded-full text-xs font-black bg-slate-100 border border-slate-200 text-slate-700">NOT_MATCHED</span>
+                      {% else %}
+                        <span class="px-2 py-1 rounded-full text-xs font-black bg-rose-50 border border-rose-200 text-rose-800">ERROR</span>
+                      {% endif %}
+                    </td>
+                    <td class="py-2 pr-3 text-slate-700">{{ r.resi }}</td>
+                    <td class="py-2 text-slate-600">{{ r.note }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-slate-600 text-sm">
+            Belum ada report. Jalankan generate dulu.
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
